@@ -7,8 +7,8 @@ Android-приложение для подсчёта калорий с упор�
 штрихкоду в Open Food Facts, ведёт дневник питания и журнал веса, считает суточную норму
 под цель.
 
-Приложение на стадии испытаний, название рабочее. Готовый APK последней версии - на
-странице [Releases](https://github.com/alexandrslesarenko/calorie/releases). Чтобы получать
+Приложение выпущено (версия 1.0 и новее). Готовый APK последней версии - на странице
+[Releases](https://github.com/alexandrslesarenko/calorie/releases). Чтобы получать
 обновления автоматически, добавьте адрес репозитория
 `https://github.com/alexandrslesarenko/calorie` в
 [Obtainium](https://github.com/ImranR98/Obtainium): он следит за страницей Releases и ставит

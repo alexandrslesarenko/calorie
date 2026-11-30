@@ -7,8 +7,8 @@ text description with Claude Haiku 5.5 or Gemini 3.5 Flash-Lite, finds packaged 
 barcode in Open Food Facts, keeps a food diary and a weight log, and computes a daily calorie target for your
 goal.
 
-The app is in testing, and the name is a working one. A ready APK of the latest version is
-on the [Releases](https://github.com/alexandrslesarenko/calorie/releases) page. To get updates
+The app is released (version 1.0 and later). A ready APK of the latest version is on the
+[Releases](https://github.com/alexandrslesarenko/calorie/releases) page. To get updates
 automatically, add the repository URL `https://github.com/alexandrslesarenko/calorie` to
 [Obtainium](https://github.com/ImranR98/Obtainium): it checks the Releases page and installs
 new versions over the old one.
