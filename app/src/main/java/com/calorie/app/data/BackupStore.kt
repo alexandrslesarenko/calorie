@@ -22,7 +22,7 @@ object BackupStore {
     /** Files bigger than this are not ours: years of a diary take a few megabytes. */
     private const val MAX_BYTES = 50L * 1024 * 1024
 
-    private suspend fun snapshot(ctx: Context): BackupData {
+    suspend fun snapshot(ctx: Context): BackupData {
         val dao = FoodDb.get(ctx).dao()
         val photos = dao.allDishPhotos().associate { it.id to it.jpeg }
         return BackupData(System.currentTimeMillis(), Prefs(ctx).profile, dao.allEntries(), dao.allWeights(), dao.allDishes(), dao.allDayTargets(), photos)

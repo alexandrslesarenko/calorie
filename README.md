@@ -40,6 +40,15 @@ new versions over the old one.
 - Backup to a file and back: the diary, weight log, daily targets, "My dishes" with
   pictures and the profile as JSON, which can be added to the data on another phone or
   replace it; the diary as CSV for spreadsheets.
+- Moving to a new phone by QR code (Settings - Data - "Give"): the new phone's camera opens
+  a page served by the old phone over the local Wi-Fi; it opens Calorie or, if the app is
+  not installed yet, downloads it from the old phone (GitHub as a fallback). Everything
+  moves (no Wi-Fi router needed: the new phone can join the old phone's hotspot): the diary,
+  weight log, "My dishes", profile, API keys, spending counters, theme,
+  language and other settings (the API keys only if the old phone agrees); the new phone
+  asks which parts to take and whether to add them or replace its own, then asks for Health
+  Connect access if the moved settings need it. A freshly installed app picks the transfer
+  up by itself on the first start. Unsent recognition requests stay on the old phone.
 - Daily target from the Mifflin-St Jeor equation, activity level and the chosen pace,
   with safety limits: not below 1200 / 1500 kcal and the basal metabolic rate, at most
   1% of body weight per week, maintenance when the goal is reached or BMI is below 18.5.
@@ -74,7 +83,8 @@ The app counts the spending of each service itself from the token usage in the a
 Barcodes, the diary, "My dishes" and cached answers work without a key.
 
 The keys are encrypted with a key from the Android Keystore and excluded from cloud
-backup.
+backup. Moving to a new phone by QR code takes them along: the data goes over the local
+network encrypted with a one-time key from the QR code.
 
 ### Choosing the recognizer
 
@@ -92,6 +102,9 @@ refusal in a row the next model with a key answers.
 - The diary, weight log and profile stay on the phone, unless sending to Health Connect is
   switched on (off by default). Walks and workouts from Pulsar and Health Connect are only
   read and are not sent anywhere.
+- Moving to a new phone goes only over the local network, phone to phone, encrypted with
+  AES-GCM; the key is in the QR code after "#", which browsers do not send. The old phone
+  serves the data only while the QR code is on screen, at most 15 minutes.
 
 ## Requirements
 

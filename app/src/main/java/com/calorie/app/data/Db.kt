@@ -406,6 +406,35 @@ interface FoodDao {
         putDayTargets(targets)
     }
 
+    /**
+     * Data from another phone in one transaction. clearJournal / clearDishes - the chosen part
+     * replaces what is here; otherwise the lists hold only what is new (Backup.merge).
+     */
+    @Transaction
+    suspend fun transferIn(
+        clearJournal: Boolean, clearDishes: Boolean,
+        entries: List<Entry>, weights: List<WeightMark>, targets: List<DayTarget>, dishes: List<Dish>, photos: List<DishPhoto>,
+    ) {
+        if (clearJournal) {
+            clearEntries()
+            clearWeights()
+            clearDayTargets()
+        }
+        if (clearDishes) {
+            clearDishes()
+            clearDishPhotos()
+        }
+        insert(entries)
+        putWeights(weights)
+        putDayTargets(targets)
+        dishes.forEach { d -> d.barcode?.let { releaseBarcode(it, d.id) } }
+        putDishes(dishes)
+        putDishPhotos(photos)
+    }
+
+    @Query("SELECT COUNT(*) FROM weight")
+    suspend fun weightCount(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putWeight(w: WeightMark)
 

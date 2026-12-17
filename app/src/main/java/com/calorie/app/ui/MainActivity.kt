@@ -1,6 +1,8 @@
 package com.calorie.app.ui
 
+import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -65,6 +67,8 @@ import com.calorie.app.data.HealthConnectExport
 import com.calorie.app.data.HcExportStatus
 import com.calorie.app.data.PulsarSource
 import com.calorie.app.data.PulsarStatus
+import com.calorie.app.data.TransferStore
+import com.calorie.app.logic.Transfer
 import com.calorie.app.logic.ActivityMerge
 import com.calorie.app.logic.ActivitySource
 import androidx.health.connect.client.HealthConnectClient
@@ -111,6 +115,11 @@ import java.util.Locale
 
 private const val STATE_DAY = "day"
 private const val STATE_SETTINGS_PAGE = "settings_page"
+/** How long after an install the clipboard may hold a transfer link from the other phone's page. */
+private const val CLIP_WINDOW_MS = 30 * 60_000L
+/** Settings of this install only, never moved to another phone (Prefs moves everything). */
+private const val LOCAL_PREFS = "local"
+private const val CLIP_CHECKED = "clip_checked"
 /** Background time after which the diary returns to today. */
 private const val RETURN_TO_TODAY_MS = 10 * 60_000L
 /** Health Connect has read quotas; a resume within this reuses the last read. */
@@ -181,6 +190,10 @@ sealed interface Overlay {
     data object Library : Overlay
     /** Editing a library dish; form - what was typed before leaving for a photo. */
     data class DishEdit(val id: String, val form: DishForm? = null) : Overlay
+    /** The QR code for moving everything to a new phone. */
+    data object TransferSend : Overlay
+    /** Taking everything from another phone; url - the link from its QR code. */
+    data class TransferReceive(val url: String) : Overlay
 }
 
 /** Claude Console pages, opened in an in-app browser tab. */
@@ -288,6 +301,42 @@ class MainActivity : ComponentActivity() {
         // Owed in the file, not in a flag here: the pass is not tied to this activity.
         HealthConnectExport.owe(this)
         HealthConnectExport.request(this)
+        if (hcReadNext) {
+            hcReadNext = false
+            requestHealthConnect()
+        }
+    }
+
+    /** After a transfer: read access is asked right after the write access dialog closes. */
+    private var hcReadNext = false
+
+    /**
+     * Settings from another phone may switch on what needs Health Connect access here: the
+     * export, or activity read from it (chosen, or auto without Pulsar). Asked at once, so the
+     * new phone does not wait for the user to find the red dot.
+     */
+    fun askHealthConnectAfterTransfer() {
+        lifecycleScope.launch {
+            if (HealthConnectSource.sdkStatus(this@MainActivity) != HcStatus.OK) return@launch
+            val granted = runCatching {
+                HealthConnectClient.getOrCreate(this@MainActivity).permissionController.getGrantedPermissions()
+            }.getOrNull() ?: return@launch
+            val pulsar = runCatching { packageManager.getPackageInfo(PulsarSource.PACKAGE, 0) }.isSuccess &&
+                checkSelfPermission(PulsarSource.PERMISSION) == PackageManager.PERMISSION_GRANTED
+            val read = prefs.activityFromPulsar && when (prefs.activitySource) {
+                ActivitySource.PULSAR -> false
+                ActivitySource.HEALTH_CONNECT -> true
+                ActivitySource.AUTO -> !pulsar
+            } && !granted.containsAll(HealthConnectSource.READ)
+            val export = prefs.hcExport && !granted.containsAll(HealthConnectExport.PERMISSIONS)
+            when {
+                export -> {
+                    hcReadNext = read
+                    requestHcExport()
+                }
+                read -> requestHealthConnect()
+            }
+        }
     }
 
     /** Export needs a tap: it is on, but write access is missing. */
@@ -405,6 +454,7 @@ class MainActivity : ComponentActivity() {
                 if (prefs.hcExport) HealthConnectExport.request(this@MainActivity)
             }
         }
+        if (savedInstanceState == null) openTransferLink(intent)
         setContent {
             val dark = when (themeMode) {
                 Prefs.THEME_LIGHT -> false
@@ -419,6 +469,77 @@ class MainActivity : ComponentActivity() {
             }
             AppTheme(dark, systemColors = colorsMode == Prefs.COLORS_SYSTEM) { Surface(Modifier.fillMaxSize()) { Root() } }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openTransferLink(intent)
+    }
+
+    /** calorie://transfer?u=<link>: the page the camera opened on the other phone's QR code. */
+    private fun openTransferLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "calorie" || data.host != "transfer") return
+        val url = data.getQueryParameter("u") ?: return
+        // Not twice from the same intent (the activity recreated by a language change).
+        intent.data = null
+        settingsPage = SettingsPage.DATA
+        tabRequest = 2
+        overlay = Overlay.TransferReceive(url)
+    }
+
+    /**
+     * Installed from the other phone's page (or from GitHub), the app starts without the link;
+     * the page put it into the clipboard. Looked at once per install or update, and only soon
+     * after it: Android tells the user every time an app reads the clipboard.
+     */
+    private fun transferLinkFromClipboard() {
+        if (overlay != null) return
+        val installed = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrNull() ?: return
+        if (System.currentTimeMillis() - installed > CLIP_WINDOW_MS) return
+        val local = getSharedPreferences(LOCAL_PREFS, MODE_PRIVATE)
+        if (local.getLong(CLIP_CHECKED, 0) == installed) return
+        local.edit().putLong(CLIP_CHECKED, installed).apply()
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        val clip = runCatching { cm.primaryClip }.getOrNull() ?: return
+        val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim() ?: return
+        if (Transfer.parseLink(text) == null) return
+        // The key of the transfer has done its job there.
+        runCatching { cm.clearPrimaryClip() }
+        settingsPage = SettingsPage.DATA
+        tabRequest = 2
+        overlay = Overlay.TransferReceive(text)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The clipboard is readable only with the input focus, not yet in onResume.
+        if (hasFocus) transferLinkFromClipboard()
+    }
+
+    /** The receiving side from inside the app: scan the other phone's code with the Google scanner. */
+    fun scanTransfer() {
+        GmsBarcodeScanning.getClient(
+            this,
+            GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+        ).startScan()
+            .addOnSuccessListener { b ->
+                val url = b.rawValue ?: return@addOnSuccessListener
+                if (Transfer.parseLink(url) == null) Toast.makeText(this, R.string.transfer_err_not_ours, Toast.LENGTH_LONG).show()
+                else overlay = Overlay.TransferReceive(url)
+            }
+            .addOnFailureListener { e -> Toast.makeText(this, getString(R.string.scan_failed, e.message ?: ""), Toast.LENGTH_LONG).show() }
+    }
+
+    /**
+     * After a transfer every screen state read from the settings is stale (theme, keys, profile,
+     * Health Connect export): recreate. A new language recreates the activity by itself.
+     */
+    fun finishTransfer(language: String?) {
+        overlay = null
+        settingsPage = null
+        tabRequest = 0
+        if (language == null || !TransferStore.setLanguage(this, language)) recreate()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -570,7 +691,7 @@ class MainActivity : ComponentActivity() {
     fun closeOverlay() {
         work?.cancel()
         overlay = when (val o = overlay) {
-            null, is Overlay.Queued -> null
+            null, is Overlay.Queued, Overlay.TransferSend, is Overlay.TransferReceive -> null
             Overlay.AddMenu -> if (libraryMode) Overlay.Library else null
             Overlay.Library -> null
             is Overlay.DishEdit -> Overlay.Library

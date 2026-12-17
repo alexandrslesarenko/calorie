@@ -1,11 +1,13 @@
 package com.calorie.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.calorie.app.logic.Activity
 import com.calorie.app.logic.ActivitySource
 import com.calorie.app.logic.CookedGuess
 import com.calorie.app.logic.Pace
 import com.calorie.app.logic.Pricing
+import com.calorie.app.logic.PrefsPlan
 import com.calorie.app.logic.Provider
 import com.calorie.app.logic.Recognizer
 import com.calorie.app.logic.ProfileData
@@ -227,6 +229,28 @@ class Prefs(context: Context) {
             disclaimerAccepted = p.disclaimerAccepted
             if (p.theme in listOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK)) theme = p.theme
         }
+
+    /** Every setting as stored, for moving to another phone. */
+    fun all(): Map<String, Any?> = sp.all
+
+    /** Settings from another phone; commit, so they are on disk before the screens reload. */
+    @SuppressLint("ApplySharedPref")
+    fun apply(plan: PrefsPlan) {
+        val e = sp.edit()
+        plan.remove.forEach { e.remove(it) }
+        plan.put.forEach { (k, v) ->
+            @Suppress("UNCHECKED_CAST")
+            when (v) {
+                is String -> e.putString(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Float -> e.putFloat(k, v)
+                is Boolean -> e.putBoolean(k, v)
+                is Set<*> -> e.putStringSet(k, v as Set<String>)
+            }
+        }
+        e.commit()
+    }
 
     /** The daily count stays: it is what Google's limit sees, not the user's tally. */
     fun resetUsage(p: Provider) {

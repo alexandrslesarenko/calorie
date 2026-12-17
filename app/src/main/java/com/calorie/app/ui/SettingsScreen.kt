@@ -1142,6 +1142,16 @@ private fun DataSettings(a: MainActivity) {
         }
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (failed) CalColors.Over else MaterialTheme.colorScheme.onSurface) }
+    SettingsCard(stringResource(R.string.transfer_title), help = stringResource(R.string.transfer_help), secondary = true) {
+        FitRow { style ->
+            CompactButton(enabled = !busy, onClick = { a.overlay = Overlay.TransferSend }) {
+                Text(stringResource(R.string.transfer_send), maxLines = 1, style = style)
+            }
+            CompactButton(enabled = !busy, onClick = { a.scanTransfer() }) {
+                Text(stringResource(R.string.transfer_receive), maxLines = 1, style = style)
+            }
+        }
+    }
     HealthConnectExportCard(a)
 
     toReplace?.let { data ->

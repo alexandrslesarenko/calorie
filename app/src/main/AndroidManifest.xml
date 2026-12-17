@@ -3,6 +3,8 @@
 
     <!-- No CAMERA permission: photos come from the system camera app, barcodes from the Google scanner. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Moving to a new phone over the old phone's hotspot: find the Wi-Fi network it is on. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Walks and workouts from Pulsar; granted only with the same signing key. -->
     <uses-permission android:name="com.puls.app.permission.READ_ACTIVITY" />
     <!-- Walks and workouts written to Health Connect by other apps and watches. -->
@@ -37,6 +39,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Moving to a new phone: the page from the old phone's QR code opens the app with the link -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="calorie" android:host="transfer" />
             </intent-filter>
             <!-- Health Connect before Android 14: why access is needed -->
             <intent-filter>

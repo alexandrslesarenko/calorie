@@ -123,11 +123,13 @@ fun OverlayScreen(a: MainActivity, o: Overlay) {
         is Overlay.Queued -> Queued(a, o)
         Overlay.Library -> LibraryScreen(a)
         is Overlay.DishEdit -> DishEditScreen(a, o)
+        Overlay.TransferSend -> TransferSendScreen(a)
+        is Overlay.TransferReceive -> TransferReceiveScreen(a, o)
     }
 }
 
 @Composable
-private fun Header(title: String, onBack: () -> Unit) {
+fun Header(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
